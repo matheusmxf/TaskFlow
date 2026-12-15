@@ -1,3 +1,5 @@
+using TaskFlow.Application.Interfaces;
+using TaskFlow.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,8 @@ public static class InfrastructureServiceCollectionExtensions
             services.AddDbContext<TaskFlowDbContext>(options =>
                 options.UseSqlServer(connectionString, sqlOptions =>
                     sqlOptions.EnableRetryOnFailure()));
+
+            services.AddScoped<ICategoryRepository, CategoryRepository>();
 
             return services;
     }
