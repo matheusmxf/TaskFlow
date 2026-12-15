@@ -15,7 +15,8 @@ public static class InfrastructureServiceCollectionExtensions
             "Connection string 'DefaultConnection' não configurada.");
 
             services.AddDbContext<TaskFlowDbContext>(options =>
-            options.UseSqlServer(connectionString));
+                options.UseSqlServer(connectionString, sqlOptions =>
+                    sqlOptions.EnableRetryOnFailure()));
 
             return services;
     }
