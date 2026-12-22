@@ -1,0 +1,18 @@
+using TaskFlow.Domain.Entities;
+
+namespace TaskFlow.Application.Interfaces;
+
+public interface ITaskRepository
+{
+    Task<IReadOnlyList<TaskItem>> GetAllAsync(CancellationToken cancellationToken);
+
+    Task<TaskItem?> GetByIdAsync(int id, CancellationToken cancellationToken);
+
+    Task<bool> ExistsByCategoryIdAsync(int categoryId, CancellationToken cancellationToken);
+
+    Task AddAsync(TaskItem task, CancellationToken cancellationToken);
+
+    Task RemoveAsync(TaskItem task, CancellationToken cancellationToken);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+}

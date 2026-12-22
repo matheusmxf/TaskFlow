@@ -55,18 +55,25 @@ public class TaskItem
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
+    public void Start()
+    {
+        Status = TaskState.InProgress;
+        CompletedAtUtc = null;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
     private static string ValidateTitle(string title)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
-            throw new ArgumentException("O título da tarefa é obrigátorio. ", nameof(title));
+            throw new ArgumentException("O título da tarefa é obrigatório. ", nameof(title));
         }
 
         var trimmedTitle = title.Trim();
 
         if (trimmedTitle.Length < 3 || trimmedTitle.Length > 120)
         {
-            throw new ArgumentException("O título da tarefa deve ter fr 3 a 120 caracteres.", nameof(title));
+            throw new ArgumentException("O título da tarefa deve ter de 3 a 120 caracteres.", nameof(title));
         }
 
         return trimmedTitle;

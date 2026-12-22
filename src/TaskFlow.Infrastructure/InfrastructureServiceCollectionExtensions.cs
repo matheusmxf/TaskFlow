@@ -21,6 +21,7 @@ public static class InfrastructureServiceCollectionExtensions
                     sqlOptions.EnableRetryOnFailure()));
 
             services.AddScoped<ICategoryRepository, CategoryRepository>();
+            services.AddScoped<ITaskRepository, TaskRepository>();
 
             return services;
     }
