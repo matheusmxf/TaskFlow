@@ -4,7 +4,7 @@ using TaskFlow.Domain.Entities;
 
 namespace TaskFlow.Application.Services;
 
-public sealed class CategoryService(ICategoryRepository repository)
+public sealed class CategoryService(ICategoryRepository repository, ITaskRepository taskRepository)
 {
     public async Task<IReadOnlyList<CategoryResponse>> GetAllAsync(
         CancellationToken cancellationToken)
@@ -64,6 +64,11 @@ public sealed class CategoryService(ICategoryRepository repository)
         if (category is null)
         {
             return false;
+        }
+
+        if (await taskRepository.ExistsByCategoryIdAsync(id, cancellationToken))
+        {
+            throw new InvalidOperationException("Não é possível excluir uma categoria que possui tarefas. ");
         }
 
         await repository.RemoveAsync(category, cancellationToken);

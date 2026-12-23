@@ -61,13 +61,20 @@ public sealed class CategoriesController(CategoryService categoryService) : Cont
         int id,
         CancellationToken cancellationToken)
     {
-        var deleted = await categoryService.DeleteAsync(id, cancellationToken);
-
-        if (!deleted)
+        try
         {
-            return NotFound();
-        }
+            var deleted = await categoryService.DeleteAsync(id, cancellationToken);
 
-        return NoContent();
+            if (!deleted)
+            {
+                return NotFound();
+            }
+
+            return NoContent();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 }

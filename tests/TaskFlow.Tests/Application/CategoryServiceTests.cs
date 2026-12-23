@@ -3,7 +3,7 @@ using TaskFlow.Application.Interfaces;
 using TaskFlow.Application.Services;
 using TaskFlow.Domain.Entities;
 
-namespace TaslFlow.Tests.Application;
+namespace TaskFlow.Tests.Application;
 
 public sealed class CategoryServiceTests
 {
@@ -12,7 +12,7 @@ public sealed class CategoryServiceTests
     {
         // Preparar
         var repository = new FakeCategoryRepository();
-        var service = new CategoryService(repository);
+        var service = new CategoryService(repository, new FakeTaskRepository());
 
         // Agir
         var response = await service.CreateAsync(
@@ -30,7 +30,7 @@ public sealed class CategoryServiceTests
         // Preparar: já existe uma categoria "Estudos"
         var repository = new FakeCategoryRepository();
         repository.Seed(1, new Category("Estudos"));
-        var service = new CategoryService(repository);
+        var service = new CategoryService(repository, new FakeTaskRepository());
 
         // Agir e conferir: criar outra com o mesmo nome lança a exceção da regra
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -49,7 +49,7 @@ public sealed class CategoryServiceTests
         var repository = new FakeCategoryRepository();
         repository.Seed(1, new Category("Estudos"));
         repository.Seed(2, new Category("Faculdade"));
-        var service = new CategoryService(repository);
+        var service = new CategoryService(repository, new FakeTaskRepository());
 
         // Agir
         var response = await service.GetAllAsync(CancellationToken.None);
@@ -66,7 +66,7 @@ public sealed class CategoryServiceTests
         // Preparar
         var repository = new FakeCategoryRepository();
         repository.Seed(1, new Category("Estudos"));
-        var service = new CategoryService(repository);
+        var service = new CategoryService(repository, new FakeTaskRepository());
 
         // Agir
         var response = await service.UpdateAsync(
@@ -86,7 +86,7 @@ public sealed class CategoryServiceTests
         // porque a checagem ignora a própria categoria (o excludingId)
         var repository = new FakeCategoryRepository();
         repository.Seed(1, new Category("Estudos"));
-        var service = new CategoryService(repository);
+        var service = new CategoryService(repository, new FakeTaskRepository());
 
         // Agir
         var response = await service.UpdateAsync(
@@ -106,7 +106,7 @@ public sealed class CategoryServiceTests
         var repository = new FakeCategoryRepository();
         repository.Seed(1, new Category("Estudos"));
         repository.Seed(2, new Category("Faculdade"));
-        var service = new CategoryService(repository);
+        var service = new CategoryService(repository, new FakeTaskRepository());
 
         // Agir e conferir
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -125,7 +125,7 @@ public sealed class CategoryServiceTests
     {
         // Preparar: repositório vazio, id 99 não existe
         var repository = new FakeCategoryRepository();
-        var service = new CategoryService(repository);
+        var service = new CategoryService(repository, new FakeTaskRepository());
 
         // Agir
         var response = await service.UpdateAsync(
@@ -143,7 +143,7 @@ public sealed class CategoryServiceTests
         // Preparar
         var repository = new FakeCategoryRepository();
         repository.Seed(1, new Category("Estudos"));
-        var service = new CategoryService(repository);
+        var service = new CategoryService(repository, new FakeTaskRepository());
 
         // Agir
         var deleted = await service.DeleteAsync(1, CancellationToken.None);
@@ -158,13 +158,33 @@ public sealed class CategoryServiceTests
     {
         // Preparar: repositório vazio
         var repository = new FakeCategoryRepository();
-        var service = new CategoryService(repository);
+        var service = new CategoryService(repository, new FakeTaskRepository());
 
         // Agir
         var deleted = await service.DeleteAsync(99, CancellationToken.None);
 
         // Conferir: false é o sinal que o controller traduz em 404
         Assert.False(deleted);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_rejects_category_with_tasks()
+    {
+        // Preparar: categoria existe e tem tarefa dentro
+        var repository = new FakeCategoryRepository();
+        repository.Seed(1, new Category("Estudos"));
+        var taskRepository = new FakeTaskRepository();
+        taskRepository.SeedTaskInCategory(1);
+        var service = new CategoryService(repository, taskRepository);
+
+        // Agir e conferir: excluir lança a exceção da regra
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.DeleteAsync(1, CancellationToken.None));
+
+        Assert.Contains("possui tarefas", exception.Message);
+
+        // E a categoria continua lá, nada foi apagado
+        Assert.Single(repository.Stored);
     }
 
     // Repositório falso: cumpre o mesmo contrato ICategoryRepository,
@@ -221,6 +241,40 @@ public sealed class CategoryServiceTests
 
             return Task.CompletedTask;
         }
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+    }
+
+    // Repositório de tarefas falso: para os testes de categoria, só importa
+    // responder se existe tarefa numa categoria. O resto devolve vazio.
+    private sealed class FakeTaskRepository : ITaskRepository
+    {
+        private readonly HashSet<int> _categoryIdsWithTasks = new();
+
+        // Marca uma categoria como "tem tarefa dentro"
+        public void SeedTaskInCategory(int categoryId) =>
+            _categoryIdsWithTasks.Add(categoryId);
+
+        public Task<bool> ExistsByCategoryIdAsync(
+            int categoryId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(_categoryIdsWithTasks.Contains(categoryId));
+
+        public Task<IReadOnlyList<TaskItem>> GetAllAsync(
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<TaskItem>>(new List<TaskItem>());
+
+        public Task<TaskItem?> GetByIdAsync(
+            int id,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<TaskItem?>(null);
+
+        public Task AddAsync(TaskItem task, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task RemoveAsync(TaskItem task, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) =>
             Task.CompletedTask;
