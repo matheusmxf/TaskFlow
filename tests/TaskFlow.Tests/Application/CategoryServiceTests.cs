@@ -265,6 +265,12 @@ public sealed class CategoryServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<TaskItem>>(new List<TaskItem>());
 
+        public Task<(IReadOnlyList<TaskItem> Items, int TotalItems)> QueryAsync(
+            TaskQueryRequest query,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<(IReadOnlyList<TaskItem>, int)>(
+                (new List<TaskItem>(), 0));
+
         public Task<TaskItem?> GetByIdAsync(
             int id,
             CancellationToken cancellationToken) =>

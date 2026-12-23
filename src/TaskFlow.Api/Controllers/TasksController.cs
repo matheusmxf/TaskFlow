@@ -9,11 +9,13 @@ namespace TaskFlow.Api.Controllers;
 public sealed class TasksController(TaskService taskService) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> GetAllAsync(CancellationToken cancellationToken)
+    public async Task<ActionResult<PagedResponse<TaskResponse>>> GetAllAsync(
+    [FromQuery] TaskQueryRequest query,
+    CancellationToken cancellationToken)
     {
-        var tasks = await taskService.GetAllAsync(cancellationToken);
+        var response = await taskService.QueryAsync(query, cancellationToken);
 
-        return Ok(tasks);
+        return Ok(response);
     }
 
     [HttpGet("{id:int}")]

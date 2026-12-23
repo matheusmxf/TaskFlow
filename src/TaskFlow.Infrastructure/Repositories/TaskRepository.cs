@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Application.Interfaces;
 using TaskFlow.Domain.Entities;
 using TaskFlow.Infrastructure.Data;
+using TaskFlow.Application.DTOs;
 
 namespace TaskFlow.Infrastructure.Repositories;
 
@@ -13,6 +14,80 @@ public sealed class TaskRepository(TaskFlowDbContext dbContext) : ITaskRepositor
             .OrderByDescending(task => task.CreatedAtUtc)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<(IReadOnlyList<TaskItem> Items, int TotalItems)> QueryAsync(
+        TaskQueryRequest query,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<TaskItem> tasks = dbContext.Tasks.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var search = query.Search.Trim();
+
+            tasks = tasks.Where(task =>
+                task.Title.Contains(search) ||
+                (task.Description != null && task.Description.Contains(search)));
+        }
+
+        if (query.Status.HasValue)
+        {
+            tasks = tasks.Where(task => task.Status == query.Status.Value);
+        }
+
+        if (query.Priority.HasValue)
+        {
+            tasks = tasks.Where(task => task.Priority == query.Priority.Value);
+        }
+
+        if (query.CategoryId.HasValue)
+        {
+            tasks = tasks.Where(task => task.CategoryId == query.CategoryId);
+        }
+
+        if (query.DueFrom.HasValue)
+        {
+            tasks = tasks.Where(task =>
+                task.DueDate.HasValue && task.DueDate.Value >= query.DueFrom.Value);
+        }
+
+        if (query.DueTo.HasValue)
+        {
+            tasks = tasks.Where(task =>
+                task.DueDate.HasValue && task.DueDate.Value <= query.DueTo.Value);
+        }
+
+        var totalItems = await tasks.CountAsync(cancellationToken);
+
+        var descending = string.Equals(
+            query.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);
+        
+        var ascending = string.Equals(
+            query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+        tasks = query.SortBy?.ToLowerInvariant() switch
+        {
+            "title" => descending
+                ? tasks.OrderByDescending(task => task.Title)
+                : tasks.OrderBy(task => task.Title),
+            "priority" => descending
+                ? tasks.OrderByDescending(task => task.Priority)
+                : tasks.OrderBy(task => task.Priority),
+            "duedate" => descending
+                ? tasks.OrderByDescending(task => task.DueDate)
+                : tasks.OrderBy(task => task.DueDate),
+            _ => ascending
+                ? tasks.OrderBy(task => task.CreatedAtUtc)
+                : tasks.OrderByDescending(task => task.CreatedAtUtc),
+        };
+
+        var items = await tasks
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
     }
 
     public async Task<TaskItem?> GetByIdAsync(int id, CancellationToken cancellationToken)

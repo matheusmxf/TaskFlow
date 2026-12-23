@@ -18,6 +18,43 @@ public sealed class TaskService(
             .ToList();
     }
 
+    public async Task<PagedResponse<TaskResponse>> QueryAsync(
+        TaskQueryRequest query,
+        CancellationToken cancellationToken)
+    {
+        var page = Math.Max(query.Page, 1);
+
+        var pageSize = query.PageSize < 1
+            ? 10
+            : Math.Clamp(query.PageSize, 1, 100);
+
+        var normalizedQuery = new TaskQueryRequest
+        {
+            Search = query.Search,
+            Status = query.Status,
+            Priority = query.Priority,
+            CategoryId = query.CategoryId,
+            DueFrom = query.DueFrom,
+            DueTo = query.DueTo,
+            Page = page,
+            PageSize = pageSize,
+            SortBy = query.SortBy,
+            SortDirection = query.SortDirection,
+        };
+
+        var (items, totalItems) = await repository.QueryAsync(
+            normalizedQuery, cancellationToken);
+
+        var totalPages = (totalItems + pageSize - 1) / pageSize;
+
+        return new PagedResponse<TaskResponse>(
+            items.Select(task => ToResponse(task)).ToList(),
+            page,
+            pageSize,
+            totalItems,
+            totalPages);
+    }
+
     public async Task<TaskResponse?> GetByIdAsync(int id, CancellationToken cancellationToken)
     {
         var task = await repository.GetByIdAsync(id, cancellationToken);
@@ -53,7 +90,7 @@ public sealed class TaskService(
         {
             var category = await categoryRepository.GetByIdAsync(
                 request.CategoryId.Value, cancellationToken);
-            
+
             if (category == null)
             {
                 throw new ArgumentException("A categoria informada não existe.");
@@ -74,7 +111,7 @@ public sealed class TaskService(
         await repository.AddAsync(task, cancellationToken);
 
         return ToResponse(task);
-        
+
     }
 
     public async Task<TaskResponse?> UpdateAsync(int id, UpdateTaskRequest request, CancellationToken cancellationToken)
@@ -90,7 +127,7 @@ public sealed class TaskService(
         {
             var category = await categoryRepository.GetByIdAsync(
                 request.CategoryId.Value, cancellationToken);
-            
+
             if (category == null)
             {
                 throw new ArgumentException("A categoria informada não existe.");

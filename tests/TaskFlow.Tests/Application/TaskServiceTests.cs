@@ -255,6 +255,66 @@ public sealed class TaskServiceTests
         Assert.Null(response.CompletedAtUtc);
     }
 
+    [Fact]
+    public async Task QueryAsync_filters_by_search_text()
+    {
+        // Preparar
+        var repository = new FakeTaskRepository();
+        repository.Seed(1, new TaskItem("Estudar EF Core", null, TaskPriority.High, null, null));
+        repository.Seed(2, new TaskItem("Comprar café", null, TaskPriority.Low, null, null));
+        var service = new TaskService(repository, new FakeCategoryRepository());
+
+        // Agir: buscar por "estudar", sem ligar pra maiúscula
+        var response = await service.QueryAsync(
+            new TaskQueryRequest { Search = "estudar" },
+            CancellationToken.None);
+
+        // Conferir: só a tarefa que combina com a busca
+        Assert.Equal(1, response.TotalItems);
+        Assert.Single(response.Items);
+        Assert.Equal("Estudar EF Core", response.Items[0].Title);
+    }
+
+    [Fact]
+    public async Task QueryAsync_paginates_and_counts_total()
+    {
+        // Preparar: três tarefas
+        var repository = new FakeTaskRepository();
+        repository.Seed(1, new TaskItem("Primeira tarefa", null, TaskPriority.Low, null, null));
+        repository.Seed(2, new TaskItem("Segunda tarefa", null, TaskPriority.Low, null, null));
+        repository.Seed(3, new TaskItem("Terceira tarefa", null, TaskPriority.Low, null, null));
+        var service = new TaskService(repository, new FakeCategoryRepository());
+
+        // Agir: página 2, duas por página
+        var response = await service.QueryAsync(
+            new TaskQueryRequest { Page = 2, PageSize = 2 },
+            CancellationToken.None);
+
+        // Conferir: sobra 1 item na página 2, mas o total é 3 em 2 páginas
+        Assert.Single(response.Items);
+        Assert.Equal(3, response.TotalItems);
+        Assert.Equal(2, response.TotalPages);
+        Assert.Equal(2, response.Page);
+    }
+
+    [Fact]
+    public async Task QueryAsync_fixes_invalid_pagination()
+    {
+        // Preparar
+        var repository = new FakeTaskRepository();
+        repository.Seed(1, new TaskItem("Tarefa qualquer", null, TaskPriority.Medium, null, null));
+        var service = new TaskService(repository, new FakeCategoryRepository());
+
+        // Agir: página inválida e tamanho acima do teto
+        var response = await service.QueryAsync(
+            new TaskQueryRequest { Page = 0, PageSize = 500 },
+            CancellationToken.None);
+
+        // Conferir: página vira 1 e tamanho é cortado pra 100
+        Assert.Equal(1, response.Page);
+        Assert.Equal(100, response.PageSize);
+    }
+
     // Repositório de tarefas falso: guarda as tarefas num Dictionary
     // na memória, sem banco, igual ao falso de categorias.
     private sealed class FakeTaskRepository : ITaskRepository
@@ -273,6 +333,81 @@ public sealed class TaskServiceTests
         public Task<IReadOnlyList<TaskItem>> GetAllAsync(
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<TaskItem>>(_tasks.Values.ToList());
+
+        public Task<(IReadOnlyList<TaskItem> Items, int TotalItems)> QueryAsync(
+            TaskQueryRequest query,
+            CancellationToken cancellationToken)
+        {
+            IEnumerable<TaskItem> tasks = _tasks.Values;
+
+            if (!string.IsNullOrWhiteSpace(query.Search))
+            {
+                var search = query.Search.Trim();
+
+                tasks = tasks.Where(task =>
+                    task.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    (task.Description != null &&
+                     task.Description.Contains(search, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            if (query.Status.HasValue)
+            {
+                tasks = tasks.Where(task => task.Status == query.Status.Value);
+            }
+
+            if (query.Priority.HasValue)
+            {
+                tasks = tasks.Where(task => task.Priority == query.Priority.Value);
+            }
+
+            if (query.CategoryId.HasValue)
+            {
+                tasks = tasks.Where(task => task.CategoryId == query.CategoryId);
+            }
+
+            if (query.DueFrom.HasValue)
+            {
+                tasks = tasks.Where(task =>
+                    task.DueDate.HasValue && task.DueDate.Value >= query.DueFrom.Value);
+            }
+
+            if (query.DueTo.HasValue)
+            {
+                tasks = tasks.Where(task =>
+                    task.DueDate.HasValue && task.DueDate.Value <= query.DueTo.Value);
+            }
+
+            var totalItems = tasks.Count();
+
+            var descending = string.Equals(
+                query.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);
+
+            var ascending = string.Equals(
+                query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+
+            tasks = query.SortBy?.ToLowerInvariant() switch
+            {
+                "title" => descending
+                    ? tasks.OrderByDescending(task => task.Title)
+                    : tasks.OrderBy(task => task.Title),
+                "priority" => descending
+                    ? tasks.OrderByDescending(task => task.Priority)
+                    : tasks.OrderBy(task => task.Priority),
+                "duedate" => descending
+                    ? tasks.OrderByDescending(task => task.DueDate)
+                    : tasks.OrderBy(task => task.DueDate),
+                _ => ascending
+                    ? tasks.OrderBy(task => task.CreatedAtUtc)
+                    : tasks.OrderByDescending(task => task.CreatedAtUtc),
+            };
+
+            var items = tasks
+                .Skip((query.Page - 1) * query.PageSize)
+                .Take(query.PageSize)
+                .ToList();
+
+            return Task.FromResult<(IReadOnlyList<TaskItem>, int)>((items, totalItems));
+        }
 
         public Task<TaskItem?> GetByIdAsync(
             int id,
