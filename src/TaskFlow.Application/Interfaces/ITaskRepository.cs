@@ -11,6 +11,10 @@ public interface ITaskRepository
     TaskQueryRequest query,
     CancellationToken cancellationToken);
 
+    Task<DashboardSummaryResponse> GetDashboardSummaryAsync(
+    DateOnly today,
+    CancellationToken cancellationToken);
+
     Task<TaskItem?> GetByIdAsync(int id, CancellationToken cancellationToken);
 
     Task<bool> ExistsByCategoryIdAsync(int categoryId, CancellationToken cancellationToken);

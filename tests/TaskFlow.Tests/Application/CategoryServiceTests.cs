@@ -271,6 +271,11 @@ public sealed class CategoryServiceTests
             Task.FromResult<(IReadOnlyList<TaskItem>, int)>(
                 (new List<TaskItem>(), 0));
 
+        public Task<DashboardSummaryResponse> GetDashboardSummaryAsync(
+            DateOnly today,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new DashboardSummaryResponse(0, 0, 0, 0, 0, 0));
+
         public Task<TaskItem?> GetByIdAsync(
             int id,
             CancellationToken cancellationToken) =>

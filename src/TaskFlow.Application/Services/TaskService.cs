@@ -55,6 +55,12 @@ public sealed class TaskService(
             totalPages);
     }
 
+    public async Task<DashboardSummaryResponse> GetDashboardSummaryAsync(CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        return await repository.GetDashboardSummaryAsync(today, cancellationToken);
+    }
+
     public async Task<TaskResponse?> GetByIdAsync(int id, CancellationToken cancellationToken)
     {
         var task = await repository.GetByIdAsync(id, cancellationToken);

@@ -3,6 +3,7 @@ using TaskFlow.Application.Interfaces;
 using TaskFlow.Domain.Entities;
 using TaskFlow.Infrastructure.Data;
 using TaskFlow.Application.DTOs;
+using TaskFlow.Domain.Enums;
 
 namespace TaskFlow.Infrastructure.Repositories;
 
@@ -62,7 +63,7 @@ public sealed class TaskRepository(TaskFlowDbContext dbContext) : ITaskRepositor
 
         var descending = string.Equals(
             query.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);
-        
+
         var ascending = string.Equals(
             query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
 
@@ -89,6 +90,48 @@ public sealed class TaskRepository(TaskFlowDbContext dbContext) : ITaskRepositor
 
         return (items, totalItems);
     }
+
+    public async Task<DashboardSummaryResponse> GetDashboardSummaryAsync(
+        DateOnly today,
+        CancellationToken cancellationToken)
+        {
+        var totalTasks = await dbContext.Tasks.CountAsync(cancellationToken);
+
+        var pendingTasks = await dbContext.Tasks.CountAsync(
+        task => task.Status == TaskState.Pending,
+        cancellationToken);
+
+        var inProgressTasks = await dbContext.Tasks.CountAsync(
+            task => task.Status == TaskState.InProgress,
+            cancellationToken);
+
+        var completedTasks = await dbContext.Tasks.CountAsync(
+            task => task.Status == TaskState.Completed,
+            cancellationToken);
+
+        var overdueTasks = await dbContext.Tasks.CountAsync(
+            task => task.Status != TaskState.Completed &&
+            task.DueDate.HasValue &&
+            task.DueDate.Value < today,
+        cancellationToken);
+
+        var dueSoonLimit = today.AddDays(7);
+
+        var dueSoonTasks = await dbContext.Tasks.CountAsync(
+            task => task.Status != TaskState.Completed &&
+            task.DueDate.HasValue &&
+            task.DueDate.Value >= today &&
+            task.DueDate.Value <= dueSoonLimit,
+        cancellationToken);
+
+        return new DashboardSummaryResponse(
+            totalTasks,
+            pendingTasks,
+            inProgressTasks,
+            completedTasks,
+            overdueTasks,
+            dueSoonTasks);
+        }
 
     public async Task<TaskItem?> GetByIdAsync(int id, CancellationToken cancellationToken)
     {

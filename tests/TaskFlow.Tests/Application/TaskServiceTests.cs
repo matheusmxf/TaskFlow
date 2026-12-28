@@ -315,6 +315,66 @@ public sealed class TaskServiceTests
         Assert.Equal(100, response.PageSize);
     }
 
+    [Fact]
+    public async Task GetDashboardSummaryAsync_counts_tasks_by_status_and_due_date()
+    {
+        // Preparar: quatro tarefas, uma de cada situação
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var repository = new FakeTaskRepository();
+
+        // Pendente e vencida ontem: conta como atrasada
+        repository.Seed(1, new TaskItem(
+            "Tarefa atrasada", null, TaskPriority.High, today.AddDays(-1), null));
+
+        // Em andamento, vencendo em 3 dias: conta como vencendo em breve
+        var inProgress = new TaskItem(
+            "Tarefa em andamento", null, TaskPriority.Medium, today.AddDays(3), null);
+        inProgress.Start();
+        repository.Seed(2, inProgress);
+
+        // Concluída, mesmo vencida há 5 dias: não conta como atrasada
+        var completed = new TaskItem(
+            "Tarefa concluída", null, TaskPriority.Low, today.AddDays(-5), null);
+        completed.Complete();
+        repository.Seed(3, completed);
+
+        // Pendente sem vencimento: só entra no total e nas pendentes
+        repository.Seed(4, new TaskItem(
+            "Tarefa sem prazo", null, TaskPriority.Medium, null, null));
+
+        var service = new TaskService(repository, new FakeCategoryRepository());
+
+        // Agir
+        var response = await service.GetDashboardSummaryAsync(CancellationToken.None);
+
+        // Conferir
+        Assert.Equal(4, response.TotalTasks);
+        Assert.Equal(2, response.PendingTasks);
+        Assert.Equal(1, response.InProgressTasks);
+        Assert.Equal(1, response.CompletedTasks);
+        Assert.Equal(1, response.OverdueTasks);
+        Assert.Equal(1, response.DueSoonTasks);
+    }
+
+    [Fact]
+    public async Task GetDashboardSummaryAsync_returns_zeros_when_there_are_no_tasks()
+    {
+        // Preparar: nenhuma tarefa
+        var repository = new FakeTaskRepository();
+        var service = new TaskService(repository, new FakeCategoryRepository());
+
+        // Agir
+        var response = await service.GetDashboardSummaryAsync(CancellationToken.None);
+
+        // Conferir
+        Assert.Equal(0, response.TotalTasks);
+        Assert.Equal(0, response.PendingTasks);
+        Assert.Equal(0, response.InProgressTasks);
+        Assert.Equal(0, response.CompletedTasks);
+        Assert.Equal(0, response.OverdueTasks);
+        Assert.Equal(0, response.DueSoonTasks);
+    }
+
     // Repositório de tarefas falso: guarda as tarefas num Dictionary
     // na memória, sem banco, igual ao falso de categorias.
     private sealed class FakeTaskRepository : ITaskRepository
@@ -407,6 +467,30 @@ public sealed class TaskServiceTests
                 .ToList();
 
             return Task.FromResult<(IReadOnlyList<TaskItem>, int)>((items, totalItems));
+        }
+
+        public Task<DashboardSummaryResponse> GetDashboardSummaryAsync(
+            DateOnly today,
+            CancellationToken cancellationToken)
+        {
+            var dueSoonLimit = today.AddDays(7);
+
+            var summary = new DashboardSummaryResponse(
+                _tasks.Values.Count(),
+                _tasks.Values.Count(task => task.Status == TaskState.Pending),
+                _tasks.Values.Count(task => task.Status == TaskState.InProgress),
+                _tasks.Values.Count(task => task.Status == TaskState.Completed),
+                _tasks.Values.Count(task =>
+                    task.Status != TaskState.Completed &&
+                    task.DueDate.HasValue &&
+                    task.DueDate.Value < today),
+                _tasks.Values.Count(task =>
+                    task.Status != TaskState.Completed &&
+                    task.DueDate.HasValue &&
+                    task.DueDate.Value >= today &&
+                    task.DueDate.Value <= dueSoonLimit));
+
+            return Task.FromResult(summary);
         }
 
         public Task<TaskItem?> GetByIdAsync(
