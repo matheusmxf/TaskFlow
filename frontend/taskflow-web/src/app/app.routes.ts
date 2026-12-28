@@ -1,3 +1,7 @@
 import { Routes } from '@angular/router';
 
-export const routes: Routes = [];
+import { DashboardPageComponent } from './features/dashboard/pages/dashboard-page.component';
+
+export const routes: Routes = [
+  { path: '', component: DashboardPageComponent, title: 'TaskFlow - Dashboard' },
+];
