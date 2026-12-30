@@ -1,5 +1,11 @@
 <header class="bg-slate-900 px-6 py-4 text-white">
-  <span class="text-lg font-bold">TaskFlow</span>
+  <div class="mx-auto flex max-w-5xl items-center gap-8">
+    <span class="text-lg font-bold">TaskFlow</span>
+    <nav class="flex gap-6 text-sm">
+      <a routerLink="/" class="hover:text-slate-300">Dashboard</a>
+      <a routerLink="/tarefas" class="hover:text-slate-300">Tarefas</a>
+    </nav>
+  </div>
 </header>
 
 <router-outlet />
