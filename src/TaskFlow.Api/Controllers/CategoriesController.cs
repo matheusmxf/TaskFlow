@@ -25,7 +25,7 @@ public sealed class CategoriesController(CategoryService categoryService) : Cont
         {
             var category = await categoryService.CreateAsync(request, cancellationToken);
 
-            return CreatedAtAction(nameof(GetAllAsync), new { id = category.Id }, category);
+            return CreatedAtAction("GetAll", new { id = category.Id }, category);
         }
         catch (InvalidOperationException exception)
         {
