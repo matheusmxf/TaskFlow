@@ -18,3 +18,21 @@ export interface PagedResponse<T> {
   totalItems: number;
   totalPages: number;
 }
+
+export interface TaskFormData {
+  title: string;
+  description: string | null;
+  priority: number;
+  status: number;
+  dueDate: string | null;
+  categoryId: number | null;
+}
+
+export interface TaskQuery {
+  search?: string;
+  status?: number;
+  priority?: number;
+  categoryId?: number;
+  page: number;
+  pageSize: number;
+}

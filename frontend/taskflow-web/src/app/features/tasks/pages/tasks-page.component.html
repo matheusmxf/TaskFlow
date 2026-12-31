@@ -1,5 +1,203 @@
 <main class="mx-auto max-w-5xl p-6">
-  <h1 class="text-2xl font-bold">Tarefas</h1>
+  <div class="flex items-center justify-between">
+    <h1 class="text-2xl font-bold">Tarefas</h1>
+    <button
+      type="button"
+      class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
+      (click)="openCreateForm()"
+    >
+      Nova tarefa
+    </button>
+  </div>
+
+  <form
+    class="mt-6 grid gap-3 rounded-xl bg-white p-5 shadow sm:grid-cols-2 lg:grid-cols-4"
+    (ngSubmit)="applyFilters()"
+  >
+    <div>
+      <label class="text-sm font-medium" for="search">Busca</label>
+      <input
+        id="search"
+        name="search"
+        class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+        placeholder="Título ou descrição"
+        [(ngModel)]="search"
+      />
+    </div>
+
+    <div>
+      <label class="text-sm font-medium" for="statusFilter">Status</label>
+      <select
+        id="statusFilter"
+        name="statusFilter"
+        class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+        [(ngModel)]="statusFilter"
+      >
+        <option [ngValue]="null">Todos</option>
+        <option [ngValue]="1">Pendente</option>
+        <option [ngValue]="2">Em andamento</option>
+        <option [ngValue]="3">Concluída</option>
+      </select>
+    </div>
+
+    <div>
+      <label class="text-sm font-medium" for="priorityFilter">Prioridade</label>
+      <select
+        id="priorityFilter"
+        name="priorityFilter"
+        class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+        [(ngModel)]="priorityFilter"
+      >
+        <option [ngValue]="null">Todas</option>
+        <option [ngValue]="1">Baixa</option>
+        <option [ngValue]="2">Média</option>
+        <option [ngValue]="3">Alta</option>
+      </select>
+    </div>
+
+    <div>
+      <label class="text-sm font-medium" for="categoryFilter">Categoria</label>
+      <select
+        id="categoryFilter"
+        name="categoryFilter"
+        class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+        [(ngModel)]="categoryFilter"
+      >
+        <option [ngValue]="null">Todas</option>
+        @for (category of categories(); track category.id) {
+          <option [ngValue]="category.id">{{ category.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="flex gap-2 sm:col-span-2 lg:col-span-4">
+      <button
+        type="submit"
+        class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
+      >
+        Filtrar
+      </button>
+      <button
+        type="button"
+        class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium hover:bg-slate-200"
+        (click)="clearFilters()"
+      >
+        Limpar
+      </button>
+    </div>
+  </form>
+
+  @if (showForm()) {
+    <form
+      class="mt-6 space-y-4 rounded-xl bg-white p-5 shadow"
+      (ngSubmit)="saveTask()"
+    >
+      <h2 class="font-semibold">
+        {{ editingTaskId() === null ? 'Nova tarefa' : 'Editar tarefa' }}
+      </h2>
+
+      <div>
+        <label class="text-sm font-medium" for="title">Título</label>
+        <input
+          id="title"
+          name="title"
+          class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+          [(ngModel)]="form.title"
+          required
+          minlength="3"
+          maxlength="120"
+        />
+      </div>
+
+      <div>
+        <label class="text-sm font-medium" for="description">Descrição</label>
+        <textarea
+          id="description"
+          name="description"
+          rows="3"
+          class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+          [(ngModel)]="form.description"
+          maxlength="2000"
+        ></textarea>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="text-sm font-medium" for="priority">Prioridade</label>
+          <select
+            id="priority"
+            name="priority"
+            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+            [(ngModel)]="form.priority"
+          >
+            <option [value]="1">Baixa</option>
+            <option [value]="2">Média</option>
+            <option [value]="3">Alta</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-sm font-medium" for="status">Status</label>
+          <select
+            id="status"
+            name="status"
+            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+            [(ngModel)]="form.status"
+          >
+            <option [value]="1">Pendente</option>
+            <option [value]="2">Em andamento</option>
+            <option [value]="3">Concluída</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-sm font-medium" for="dueDate">Vencimento</label>
+          <input
+            id="dueDate"
+            name="dueDate"
+            type="date"
+            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+            [(ngModel)]="form.dueDate"
+          />
+        </div>
+
+        <div>
+          <label class="text-sm font-medium" for="categoryId">Categoria</label>
+          <select
+            id="categoryId"
+            name="categoryId"
+            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+            [(ngModel)]="form.categoryId"
+          >
+            <option [ngValue]="null">Sem categoria</option>
+            @for (category of categories(); track category.id) {
+              <option [ngValue]="category.id">{{ category.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (formError()) {
+        <p class="text-sm text-red-600">{{ formError() }}</p>
+      }
+
+      <div class="flex gap-2">
+        <button
+          type="submit"
+          class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+        >
+          Salvar
+        </button>
+        <button
+          type="button"
+          class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium hover:bg-slate-200"
+          (click)="closeForm()"
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
+  }
 
   @if (loading()) {
     <p class="mt-6 text-gray-500">Carregando...</p>
@@ -28,8 +226,65 @@
             Prioridade: {{ priorityLabel(task.priority) }}
             · Vencimento: {{ formatDate(task.dueDate) }}
           </p>
+          <div class="mt-4 flex gap-2">
+            @if (task.status === 3) {
+              <button
+                type="button"
+                class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm text-white hover:bg-slate-700"
+                (click)="reopenTask(task)"
+              >
+                Reabrir
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm text-white hover:bg-emerald-500"
+                (click)="completeTask(task)"
+              >
+                Concluir
+              </button>
+            }
+            <button
+              type="button"
+              class="rounded-lg bg-slate-100 px-3 py-1.5 text-sm hover:bg-slate-200"
+              (click)="openEditForm(task)"
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              class="rounded-lg bg-red-50 px-3 py-1.5 text-sm text-red-600 hover:bg-red-100"
+              (click)="deleteTask(task)"
+            >
+              Excluir
+            </button>
+          </div>
         </li>
       }
     </ul>
+
+    <div class="mt-6 flex items-center justify-between">
+      <p class="text-sm text-gray-500">
+        Página {{ page() }} de {{ totalPages() }} · {{ totalItems() }} tarefa(s)
+      </p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="rounded-lg bg-slate-100 px-3 py-1.5 text-sm hover:bg-slate-200 disabled:opacity-50"
+          [disabled]="page() <= 1"
+          (click)="previousPage()"
+        >
+          Anterior
+        </button>
+        <button
+          type="button"
+          class="rounded-lg bg-slate-100 px-3 py-1.5 text-sm hover:bg-slate-200 disabled:opacity-50"
+          [disabled]="page() >= totalPages()"
+          (click)="nextPage()"
+        >
+          Próxima
+        </button>
+      </div>
+    </div>
   }
 </main>
